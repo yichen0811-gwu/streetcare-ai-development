@@ -1,0 +1,24 @@
+{
+  "version": "2026-08-20",
+  "title": "Interaction Log and Help Request",
+  "intro": "Thanks for taking a few minutes to check in after your outreach. We’ll go through what happened together, one step at a time.",
+  "questions": [
+    {"id":"volunteer_first_name","section":"Volunteer information","prompt":"Before we get into the interaction, what name should I use for you? You can share just your first name or your full name.","type":"text","required":true,"account_field":"first_name"},
+    {"id":"volunteer_last_name","section":"Volunteer information","prompt":"Thanks. And what’s your last name?","type":"text","required":true,"account_field":"last_name"},
+    {"id":"volunteer_email","section":"Volunteer information","prompt":"Great, thank you. What email address would you like to use for this outreach log?","type":"email","required":true,"account_field":"email"},
+    {"id":"volunteer_phone","section":"Volunteer information","prompt":"Is there a phone number you’d like to include as well? It’s completely fine to skip this.","type":"tel","required":false,"account_field":"phone"},
+    {"id":"interaction_date","section":"Interaction basics","prompt":"Now, thinking about the outreach itself, what day did the interaction take place? You can use today’s date or choose another one.","type":"date","required":true,"allow_auto":true},
+    {"id":"interaction_location","section":"Interaction basics","prompt":"Got it. Where did you meet them? A general area or neighborhood, such as Journal Square, is all we need.","type":"location","required":true,"allow_auto":true},
+    {"id":"interaction_time","section":"Interaction basics","prompt":"And about what time was that? An estimate is perfectly okay.","type":"time","required":true,"store_timezone":true},
+    {"id":"person_description","section":"Person details","prompt":"Thanks. Could you tell me a little about the person you met? A brief description is enough, and their name is optional.","type":"textarea","required":true},
+    {"id":"assistance_types","section":"Assistance provided","prompt":"What kind of support were you able to offer? You can choose more than one, or tell me using the microphone.","type":"multi_select","required":true,"options":["Food & Water","Clothing","Hygiene supplies","Mentoring","First aid","Conversation / wellbeing check","Other"]},
+    {"id":"assistance_other","section":"Assistance provided","prompt":"Thanks. How would you describe the other support you provided?","type":"text","required":true,"show_if":{"question_id":"assistance_types","contains":"Other"}},
+    {"id":"items_given","section":"Assistance provided","prompt":"Would it be helpful to note any specific items you gave them, such as a care package or socks? You can skip this if there’s nothing to add.","type":"textarea","required":false},
+    {"id":"additional_notes","section":"Notes","prompt":"Is there anything else about the interaction that would help the StreetCare team understand what happened? Please leave out private details that aren’t needed. You can also skip this.","type":"textarea","required":false},
+    {"id":"follow_up_needed","section":"Follow-up need","prompt":"Thinking about the person you met, do you feel they may need any further support from the StreetCare team?","type":"single_select","required":true,"options":["Yes","No","Unsure"]},
+    {"id":"follow_up_types","section":"Help request","prompt":"Thanks for letting us know. What kind of follow-up support might be helpful? You can choose more than one.","type":"multi_select","required":true,"options":["Legal","Medical","Clothing","Hygiene & Wellness","Food","Mental Health","Other"],"show_if":{"question_id":"follow_up_needed","equals":"Yes"}},
+    {"id":"follow_up_other","section":"Help request","prompt":"How would you describe the other kind of follow-up they may need?","type":"text","required":true,"show_if":{"question_id":"follow_up_types","contains":"Other"}},
+    {"id":"follow_up_description","section":"Help request","prompt":"Would you like to share a little more about what they need? Only include details that would help the team follow up, or skip this if the selections already cover it.","type":"textarea","required":false,"show_if":{"question_id":"follow_up_needed","equals":"Yes"}},
+    {"id":"follow_up_urgency","section":"Help request","prompt":"Finally, how soon do you think this follow-up is needed?","type":"single_select","required":true,"options":["Routine","Soon","Urgent","Immediate safety concern"],"show_if":{"question_id":"follow_up_needed","equals":"Yes"}}
+  ]
+}

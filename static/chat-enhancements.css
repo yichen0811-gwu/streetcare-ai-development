@@ -1,0 +1,173 @@
+.app-shell {
+  grid-template-rows: auto 1fr auto;
+}
+
+.agent-avatar,
+.mini-avatar {
+  overflow: visible;
+}
+
+.bot-face {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5px 5px;
+  place-content: center;
+  gap: 5px;
+  width: 26px;
+  height: 21px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  color: white;
+}
+
+.bot-face::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 2px;
+  height: 6px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.bot-face::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #8bd4ae;
+  transform: translateX(-1px);
+}
+
+.bot-face i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #a8e2c3;
+}
+
+.bot-face b {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 9px;
+  height: 3px;
+  border-bottom: 2px solid currentColor;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.mini-avatar .bot-face {
+  width: 18px;
+  height: 15px;
+  grid-template-columns: 3px 3px;
+  gap: 3px;
+  border-width: 1.5px;
+  border-radius: 5px;
+}
+
+.mini-avatar .bot-face::before,
+.mini-avatar .bot-face::after,
+.mini-avatar .bot-face b {
+  display: none;
+}
+
+.mini-avatar .bot-face i {
+  width: 3px;
+  height: 3px;
+}
+
+.spoken-choice {
+  flex-basis: 100%;
+}
+
+.spoken-choice input {
+  border-style: dashed;
+  background: #fbfcfa;
+}
+
+.other-wrap {
+  flex-basis: 100%;
+  padding: 12px;
+  border: 1px solid #c9d8cf;
+  border-radius: 16px;
+  background: #f2f7f3;
+  animation: arrive .18s ease both;
+}
+
+.other-wrap[hidden] {
+  display: none;
+}
+
+.other-wrap label {
+  display: block;
+  margin: 0 0 7px 3px;
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.read-aloud-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.read-aloud-button svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+}
+
+.read-aloud-button .sound-wave {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.mic {
+  flex: 0 0 48px;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px rgba(23, 76, 59, .12);
+}
+
+.mic svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+
+.mic.listening svg {
+  fill: white;
+  stroke: white;
+}
+
+.mic.listening .stop-shape {
+  fill: white;
+  stroke: white;
+}
+
+.audio-notice {
+  margin: 10px 18px 0;
+  padding: 9px 13px;
+  border: 1px solid #c9d8cf;
+  border-radius: 12px;
+  background: #f1f7f3;
+  color: var(--forest);
+  font-size: 12px;
+  text-align: center;
+}
+
+.audio-notice[hidden] {
+  display: none;
+}

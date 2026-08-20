@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StreetCare Outreach Companion</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/chat-enhancements.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="chat-header">
+      <div class="agent-identity">
+        <span class="agent-avatar" aria-hidden="true"><span class="bot-face"><i></i><i></i><b></b></span><span class="online-dot"></span></span>
+        <div>
+          <strong>StreetCare Companion</strong>
+          <small><span class="online"></span> Here to help with your outreach log</small>
+        </div>
+      </div>
+      <button id="voiceButton" class="icon-button read-aloud-button" type="button" aria-pressed="false" title="Read assistant messages aloud">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4Z"/><path class="sound-wave" d="M16 9c1.4 1.7 1.4 4.3 0 6m2.5-8.5c3 3 3 8 0 11"/></svg>
+        <span class="desktop-label">Read aloud</span>
+      </button>
+    </header>
+    <section id="conversation" class="conversation" aria-live="polite" aria-label="Conversation"></section>
+    <section class="composer-wrap">
+      <form id="answerForm" class="composer"></form>
+      <p class="privacy"><span aria-hidden="true">⌾</span> Please avoid unnecessary private details.</p>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

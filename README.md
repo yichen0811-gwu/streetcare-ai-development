@@ -34,6 +34,17 @@ For good response speed on an 8 GB M1, fixed workflow questions use the curated 
 
 Edit `questionnaire.json` to change prompts, choices, required fields, or conditional questions. Each saved session records the questionnaire version.
 
+## Public demo mode
+
+Public demo mode keeps sessions in bounded memory instead of writing them to `data/`, disables API documentation, adds API rate limiting, and shows a warning not to enter real information.
+
+```bash
+PUBLIC_DEMO_PASSWORD='choose-a-demo-password' ./run_public_demo.sh
+cloudflared tunnel --url http://127.0.0.1:8001
+```
+
+The generated `trycloudflare.com` URL is temporary and works only while this computer, Ollama, the API, and the tunnel are running. Quick Tunnels are for development demos, not production hosting.
+
 ## Current privacy model
 
 This is an MVP, not a production data store. Do not enter real sensitive information until authentication, encryption, retention rules, audit logging, and organizational review have been added.

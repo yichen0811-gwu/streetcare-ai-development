@@ -50,6 +50,19 @@ Authorization: Bearer <access-token>
 
 Never deploy the current unauthenticated API to a public address.
 
+### Password-protected public demo
+
+When `PUBLIC_DEMO_MODE=1`, the API requires `PUBLIC_DEMO_PASSWORD` at startup. A browser signs in through:
+
+```http
+POST /api/v1/demo/login
+Content-Type: application/json
+
+{"password":"<demo-password>"}
+```
+
+Successful login sets an HttpOnly, SameSite cookie. Clients must retain and send that cookie with later API requests. `GET /api/v1/demo/status` reports whether the current browser is authenticated. In this mode, sessions are stored only in bounded process memory, API documentation is disabled, and API requests are rate limited. This password gate is for temporary demonstrations and is not production authentication.
+
 ## 4. Content Type
 
 All request and response bodies use JSON:
@@ -399,9 +412,11 @@ Common status codes:
 |---|---|---|
 | `200` | Request succeeded | Render the returned state |
 | `400` | Invalid session identifier | Verify the ID format |
+| `401` | Demo password required or incorrect | Show the password screen and sign in |
 | `404` | Session not found | Start a new session or restore the correct ID |
 | `409` | Wrong phase or question | Fetch the session and use the returned current question |
 | `422` | Invalid or missing answer | Show `detail` and let the user edit the answer |
+| `429` | Public demo rate limit reached | Wait for the `Retry-After` interval |
 | `503` | Local AI model unavailable | Retry open conversation later; saved answers remain intact |
 
 Do not automatically retry `400`, `404`, `409`, or `422` responses. A `503` may be retried with a short delay.
@@ -410,6 +425,7 @@ Do not automatically retry `400`, `404`, `409`, or `422` responses. A `503` may 
 
 - Sessions do not currently expire.
 - Session files remain on disk until manually removed.
+- Public demo sessions exist only in memory and may be evicted or lost whenever the process restarts.
 - The structured questionnaire normally responds in milliseconds because fixed questions do not call the model.
 - An open-conversation model request may take several seconds on an 8 GB M1 Mac.
 - The Ollama HTTP request timeout is 120 seconds.
@@ -557,6 +573,8 @@ Client submits the approved text as a normal answer
 
 The prototype stores each session as a JSON file under the local `data/` directory. The API and Ollama model run locally.
 
+With `PUBLIC_DEMO_MODE=1`, session files are not created. Up to `DEMO_MAX_SESSIONS` sessions are retained in process memory and older sessions are evicted.
+
 This storage layer is for development only. It currently has no encryption, retention policy, database transactions, administrator permissions, or audit log.
 
 ## 15. Connecting from Another Device
@@ -595,4 +613,3 @@ StreetCare API
 ```
 
 Clients must never connect directly to Ollama.
-

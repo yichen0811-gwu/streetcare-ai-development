@@ -7,8 +7,22 @@
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/chat-enhancements.css">
 </head>
-<body>
-  <main class="app-shell">
+<body class="access-locked">
+  <section id="accessGate" class="access-gate" aria-labelledby="accessTitle">
+    <form id="accessForm" class="access-card">
+      <span class="access-avatar" aria-hidden="true"><span class="bot-face"><i></i><i></i><b></b></span></span>
+      <h1 id="accessTitle">StreetCare Companion</h1>
+      <p>This prototype is password protected. Enter the demo password to continue.</p>
+      <label for="accessPassword">Demo password</label>
+      <div class="access-input-row">
+        <input id="accessPassword" name="password" type="password" autocomplete="current-password" required autofocus>
+        <button type="submit">Continue</button>
+      </div>
+      <p id="accessError" class="access-error" role="alert"></p>
+      <small>Use test information only. Do not enter real outreach records.</small>
+    </form>
+  </section>
+  <main id="appShell" class="app-shell" aria-hidden="true">
     <header class="chat-header">
       <div class="agent-identity">
         <span class="agent-avatar" aria-hidden="true"><span class="bot-face"><i></i><i></i><b></b></span><span class="online-dot"></span></span>
@@ -22,10 +36,14 @@
         <span class="desktop-label">Read aloud</span>
       </button>
     </header>
+    <aside class="demo-safety" role="note">
+      <strong>Prototype demo</strong>
+      Use test information only. Do not enter real names, contact details, or sensitive outreach information.
+    </aside>
     <section id="conversation" class="conversation" aria-live="polite" aria-label="Conversation"></section>
     <section class="composer-wrap">
       <form id="answerForm" class="composer"></form>
-      <p class="privacy"><span aria-hidden="true">⌾</span> Please avoid unnecessary private details.</p>
+      <p class="privacy"><span aria-hidden="true">⌾</span> Demo responses are temporary and may be cleared at any time.</p>
     </section>
   </main>
   <script src="/static/app.js"></script>

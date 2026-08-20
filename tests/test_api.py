@@ -20,6 +20,61 @@ class ApiFlowTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/health").status_code, 200)
         self.assertIn("StreetCare", self.client.get("/").text)
 
+    def test_public_demo_keeps_sessions_in_memory(self):
+        original_demo_mode = main.PUBLIC_DEMO_MODE
+        original_password = main.PUBLIC_DEMO_PASSWORD
+        try:
+            main.PUBLIC_DEMO_MODE = True
+            main.PUBLIC_DEMO_PASSWORD = "demo-test-password"
+            main.MEMORY_SESSIONS.clear()
+            self.assertEqual(self.client.get("/api/v1/health").status_code, 401)
+            self.assertEqual(
+                self.client.post(
+                    "/api/v1/demo/login",
+                    json={"password": "incorrect"},
+                ).status_code,
+                401,
+            )
+            login = self.client.post(
+                "/api/v1/demo/login",
+                json={"password": "demo-test-password"},
+            )
+            self.assertEqual(login.status_code, 200, login.text)
+            created = self.client.post(
+                "/api/v1/sessions",
+                json={"timezone": "America/New_York", "account_info": {}},
+            )
+            self.assertEqual(created.status_code, 200, created.text)
+            body = created.json()
+            self.assertTrue(body["public_demo"])
+            self.assertIn(body["session_id"], main.MEMORY_SESSIONS)
+            self.assertEqual(list(Path(self.temp_dir.name).iterdir()), [])
+            self.assertEqual(
+                self.client.get(f"/api/v1/sessions/{body['session_id']}").status_code,
+                200,
+            )
+        finally:
+            main.MEMORY_SESSIONS.clear()
+            main.REQUEST_TIMES.clear()
+            main.PUBLIC_DEMO_PASSWORD = original_password
+            main.PUBLIC_DEMO_MODE = original_demo_mode
+
+    def test_public_demo_rate_limit(self):
+        original_demo_mode = main.PUBLIC_DEMO_MODE
+        original_rate_limit = main.DEMO_RATE_LIMIT
+        try:
+            main.PUBLIC_DEMO_MODE = True
+            main.DEMO_RATE_LIMIT = 1
+            main.REQUEST_TIMES.clear()
+            self.assertEqual(self.client.get("/api/v1/demo/status").status_code, 200)
+            limited = self.client.get("/api/v1/demo/status")
+            self.assertEqual(limited.status_code, 429)
+            self.assertIn("Retry-After", limited.headers)
+        finally:
+            main.REQUEST_TIMES.clear()
+            main.DEMO_RATE_LIMIT = original_rate_limit
+            main.PUBLIC_DEMO_MODE = original_demo_mode
+
     def test_complete_no_follow_up_flow(self):
         created = self.client.post(
             "/api/v1/sessions",

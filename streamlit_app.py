@@ -26,18 +26,23 @@ st.markdown(
     <style>
     #MainMenu, footer {visibility:hidden}
     .stApp {background:radial-gradient(circle at 15% 5%,#fff9e9 0,transparent 28%),linear-gradient(145deg,#eef3ee,#f4f0e7)}
-    .block-container {max-width:820px;padding-top:1.25rem;padding-bottom:2rem}
+    .block-container {max-width:820px;padding-top:1.25rem;padding-bottom:6.5rem}
     .header-card {background:#fffefb;border:1px solid #dfe4df;border-radius:24px 24px 0 0;padding:18px 22px;box-shadow:0 16px 50px rgba(20,61,48,.08)}
     .header-title {font-weight:750;color:#19372f;font-size:1.05rem}
     .header-subtitle {color:#708078;font-size:.78rem;margin-top:3px}
     .status-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:#49a671;margin-right:6px}
     .safety {background:#fff8e8;border:1px solid #eadcaf;color:#6b5b2f;padding:10px 14px;border-radius:0 0 15px 15px;font-size:.82rem;margin-bottom:1rem}
-    [data-testid="stChatMessage"] {background:#fffefb;border:1px solid #e4e9e4;border-radius:18px;padding:8px 14px;margin:8px 0}
+    [data-testid="stChatMessage"] {background:#fffefb;border:1px solid #e4e9e4;border-radius:18px;padding:8px 14px;margin:8px 0;box-shadow:0 5px 18px rgba(20,61,48,.04)}
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {background:#174c3b;color:white;margin-left:14%}
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {background:#e9f1ec;margin-right:10%}
     [data-testid="stChatMessage"] p {line-height:1.5}
     [data-testid="stForm"] {background:#fffefb;border:1px solid #dfe4df;border-radius:20px;padding:18px}
     .section-label {color:#708078;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:5px}
     .privacy {text-align:center;color:#8c9992;font-size:.72rem;margin-top:12px}
     .model-badge {color:#708078;font-size:.73rem;text-align:right}
+    [data-testid="stChatInput"] {background:#fffefb;border:1px solid #bfcfc6;border-radius:20px;box-shadow:0 12px 32px rgba(20,61,48,.13)}
+    [data-testid="stBottom"] {background:linear-gradient(transparent,#f4f0e7 30%)}
+    .composer-hint {text-align:center;color:#708078;font-size:.75rem;margin:.6rem 0 .2rem}
     </style>
     """,
     unsafe_allow_html=True,
@@ -135,12 +140,10 @@ def capture_answer(session: Session, question: dict[str, Any], raw: Any) -> None
         )
 
 
-def question_input(question: dict[str, Any]) -> tuple[Any, bool]:
+def structured_question_input(question: dict[str, Any]) -> tuple[Any, bool, bool]:
     kind = question["type"]
     qid = question["id"]
-    if kind == "textarea":
-        value = st.text_area("Your answer", key=f"input_{qid}", height=100)
-    elif kind == "multi_select":
+    if kind == "multi_select":
         value = st.multiselect("Choose one or more", question["options"], key=f"input_{qid}")
     elif kind == "single_select":
         value = st.radio("Choose one", question["options"], index=None, key=f"input_{qid}")
@@ -149,9 +152,6 @@ def question_input(question: dict[str, Any]) -> tuple[Any, bool]:
     elif kind == "time":
         selected = st.time_input("Approximate time", value=time(12, 0), key=f"input_{qid}")
         value = selected.strftime("%H:%M")
-    else:
-        input_type = "default"
-        value = st.text_input("Your answer", type=input_type, key=f"input_{qid}")
     skipped = False
     left, right = st.columns([3, 1])
     with left:
@@ -159,7 +159,7 @@ def question_input(question: dict[str, Any]) -> tuple[Any, bool]:
     with right:
         if not question.get("required"):
             skipped = st.form_submit_button("Skip", use_container_width=True)
-    return value, submitted or skipped
+    return value, submitted, skipped
 
 
 configure_ai()
@@ -191,15 +191,36 @@ for item in st.session_state.ui_messages:
         st.write(item["content"])
 
 if session.phase == "questionnaire" and question:
-    with st.form(f'question_{question["id"]}', clear_on_submit=True):
-        value, submitted = question_input(question)
-        if submitted:
+    text_kinds = {"text", "email", "tel", "location", "textarea"}
+    if question["type"] in text_kinds:
+        if not question.get("required"):
+            st.markdown('<div class="composer-hint">Type a reply below, or skip this optional question.</div>', unsafe_allow_html=True)
+            if st.button("Skip this question", key=f'skip_{question["id"]}', use_container_width=True):
+                try:
+                    capture_answer(session, question, "")
+                except ValueError as exc:
+                    st.error(str(exc))
+                else:
+                    st.rerun()
+        else:
+            st.markdown('<div class="composer-hint">Reply using the message box below.</div>', unsafe_allow_html=True)
+        if reply_text := st.chat_input("Type your reply and press Enter…", key=f'chat_{question["id"]}'):
             try:
-                capture_answer(session, question, value)
+                capture_answer(session, question, reply_text)
             except ValueError as exc:
                 st.error(str(exc))
             else:
                 st.rerun()
+    else:
+        with st.form(f'question_{question["id"]}', clear_on_submit=True):
+            value, submitted, skipped = structured_question_input(question)
+            if submitted or skipped:
+                try:
+                    capture_answer(session, question, "" if skipped else value)
+                except ValueError as exc:
+                    st.error(str(exc))
+                else:
+                    st.rerun()
 else:
     st.subheader("Interaction summary")
     st.code(make_summary(session), language=None)

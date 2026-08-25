@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timezone
 from typing import Any
 
 import streamlit as st
+from streamlit_geolocation import streamlit_geolocation
 from streamlit_mic_recorder import speech_to_text
 
 from app.agent import open_conversation_reply, shape_question, validate_workflow_answer
@@ -64,6 +65,8 @@ st.markdown(
     .st-key-header_restart button {min-height:42px!important;width:42px!important;border-radius:50%!important;border:1px solid rgba(255,255,255,.45)!important;background:rgba(255,255,255,.12)!important;color:white!important;font-size:1.2rem!important;padding:0!important}
     .composer-hint {text-align:center;color:#708078;font-size:.75rem;margin:.6rem 0 .2rem}
     iframe[title="streamlit_mic_recorder.speech_to_text"] {height:42px!important;margin:0;overflow:visible}
+    iframe[title="streamlit_geolocation.streamlit_geolocation"] {min-height:52px!important}
+    .location-note {font-size:.76rem;color:#66756f;text-align:center;margin:7px 0}
     @media(max-width:600px){.block-container{padding:3.25rem .8rem 4rem}.header-card,.safety{margin-left:-.8rem;margin-right:-.8rem}.wa-row.assistant{padding-right:8%}.wa-row.user{padding-left:8%}.st-key-header_restart{right:.8rem;top:3.9rem}}
     </style>
     """,
@@ -221,6 +224,31 @@ def show_retry(error: AnswerValidationError) -> None:
     st.rerun()
 
 
+def location_picker(session: Session, question: dict[str, Any]) -> None:
+    st.markdown(
+        '<div class="location-note">📍 Optional: share your current general location and preview it on the map.</div>',
+        unsafe_allow_html=True,
+    )
+    location = streamlit_geolocation()
+    if not isinstance(location, dict):
+        return
+    latitude = location.get("latitude")
+    longitude = location.get("longitude")
+    if latitude is None or longitude is None:
+        return
+    general_latitude = round(float(latitude), 4)
+    general_longitude = round(float(longitude), 4)
+    st.map([{"lat": general_latitude, "lon": general_longitude}], zoom=14, use_container_width=True)
+    st.caption("Only rounded, neighborhood-level coordinates will be submitted.")
+    if st.button("Use this location", key="use_current_location", type="primary", use_container_width=True):
+        capture_answer(
+            session,
+            question,
+            f"Pinned general location: {general_latitude}, {general_longitude}",
+        )
+        st.rerun()
+
+
 def structured_question_input(question: dict[str, Any]) -> tuple[Any, bool, bool]:
     kind = question["type"]
     qid = question["id"]
@@ -275,6 +303,11 @@ for item in st.session_state.ui_messages:
 if session.phase == "questionnaire" and question:
     text_kinds = {"text", "email", "tel", "location", "textarea"}
     if question["type"] in text_kinds:
+        if question["id"] == "interaction_location":
+            try:
+                location_picker(session, question)
+            except AnswerValidationError as exc:
+                show_retry(exc)
         if not question.get("required"):
             st.markdown('<div class="composer-hint">Type a reply below, or skip this optional question.</div>', unsafe_allow_html=True)
             if st.button("Skip this question", key=f'skip_{question["id"]}', use_container_width=True):

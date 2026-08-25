@@ -80,6 +80,24 @@ class AgentValidationTests(unittest.TestCase):
         self.assertFalse(valid)
         self.assertIn("API key", retry)
 
+    def test_subscription_error_is_not_reported_as_bad_key(self):
+        question = {
+            "id": "volunteer_first_name",
+            "prompt": "What name should I use for you?",
+            "type": "text",
+            "required": True,
+        }
+        http_error = urllib.error.HTTPError(
+            "https://ollama.com/api/chat", 403, "Forbidden", {}, None
+        )
+        with patch.dict("os.environ", {"OLLAMA_MODEL": "qwen3.5:397b"}, clear=False), patch(
+            "app.agent._chat", side_effect=http_error
+        ):
+            valid, retry = validate_workflow_answer(question, "Alex")
+        self.assertFalse(valid)
+        self.assertIn("upgrade", retry)
+        self.assertNotIn("API key", retry)
+
 
 if __name__ == "__main__":
     unittest.main()

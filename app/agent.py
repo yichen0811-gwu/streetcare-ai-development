@@ -105,8 +105,10 @@ or
             retry = "That answer doesn't seem to fit. Could you try again?"
         return False, retry
     except urllib.error.HTTPError as exc:
-        if exc.code in {401, 403}:
+        if exc.code == 401:
             return False, "The Qwen service could not authenticate. Please ask the demo owner to update the Ollama API key."
+        if exc.code == 403:
+            return False, "This Ollama Cloud model is not enabled for the current account. The demo owner needs to enable model access or upgrade the Ollama plan."
         if exc.code == 404:
             return False, "The configured Qwen model is not available. Please ask the demo owner to check the Ollama model setting."
         if exc.code == 429:

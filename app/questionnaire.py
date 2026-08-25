@@ -10,6 +10,40 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 
+def _clean_name_prefix(value: str) -> str:
+    return re.sub(
+        r"^(?:my name is|i am|i'm|this is)\s+",
+        "",
+        value.strip(),
+        flags=re.IGNORECASE,
+    )
+
+
+def validate_volunteer_name(value: str) -> None:
+    """Apply only structural checks; semantic validity is handled by the model."""
+    cleaned = re.sub(r"[,.]+$", "", _clean_name_prefix(value)).strip()
+    if len(cleaned) > 100 or not any(character.isalpha() for character in cleaned):
+        raise ValueError("Please enter a name using letters.")
+    if any(character.isdigit() for character in cleaned):
+        raise ValueError("A name cannot contain numbers.")
+
+
+def validate_email(value: str) -> None:
+    if len(value) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+        raise ValueError("Enter a valid email address.")
+    local, domain = value.rsplit("@", 1)
+    labels = domain.split(".")
+    if (
+        len(local) > 64
+        or local.startswith(".")
+        or local.endswith(".")
+        or ".." in value
+        or any(not label or label.startswith("-") or label.endswith("-") for label in labels)
+        or not labels[-1].isalpha()
+        or len(labels[-1]) < 2
+    ):
+        raise ValueError("Enter a valid, usable email address.")
+
 
 def load_questionnaire() -> dict[str, Any]:
     return json.loads((ROOT / "questionnaire.json").read_text(encoding="utf-8"))
@@ -43,8 +77,12 @@ def normalize_answer(question: dict[str, Any], value: Any) -> Any:
             raise ValueError(f"Unknown option: {invalid[0]}")
     if question["type"] == "single_select" and value not in question.get("options", []):
         raise ValueError("Choose one of the available options.")
-    if question["type"] == "email" and value and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", value):
-        raise ValueError("Enter a valid email address.")
+    if question["type"] == "email" and value:
+        validate_email(value)
+    if question.get("id") in {"volunteer_first_name", "volunteer_last_name"} and value:
+        if not isinstance(value, str):
+            raise ValueError("Please enter a name using letters.")
+        validate_volunteer_name(value)
     if question.get("required") and (value is None or value == "" or value == []):
         raise ValueError("This question is required.")
     return value
@@ -57,12 +95,7 @@ def extract_volunteer_name(value: str) -> dict[str, str]:
     A single-token answer remains first-name-only so the workflow asks for a
     last name next.
     """
-    cleaned = re.sub(
-        r"^(?:my name is|i am|i'm|this is)\s+",
-        "",
-        value.strip(),
-        flags=re.IGNORECASE,
-    )
+    cleaned = _clean_name_prefix(value)
     cleaned = re.sub(r"[,.]+$", "", cleaned).strip()
     parts = cleaned.split()
     if not parts:

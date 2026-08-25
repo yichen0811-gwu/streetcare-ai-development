@@ -18,8 +18,17 @@ def model_name() -> str | None:
     return os.getenv("OLLAMA_MODEL")
 
 
-def _chat(messages: list[dict[str, str]], *, structured: bool = False) -> dict[str, Any]:
-    model = model_name()
+def ollama_model_name() -> str | None:
+    return os.getenv("OLLAMA_MODEL")
+
+
+def _chat(
+    messages: list[dict[str, str]],
+    *,
+    structured: bool = False,
+    response_format: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    model = ollama_model_name()
     if not model:
         raise RuntimeError("Ollama is not enabled")
     payload: dict[str, Any] = {
@@ -30,24 +39,72 @@ def _chat(messages: list[dict[str, str]], *, structured: bool = False) -> dict[s
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
         "options": {"temperature": 0.25, "num_predict": 140},
     }
-    if structured:
+    if response_format is not None:
+        payload["format"] = response_format
+    elif structured:
         payload["format"] = {
             "type": "object",
             "properties": {"message": {"type": "string"}},
             "required": ["message"],
         }
+    headers = {"Content-Type": "application/json"}
+    if os.getenv("OLLAMA_API_KEY"):
+        headers["Authorization"] = f"Bearer {os.environ['OLLAMA_API_KEY']}"
     request = urllib.request.Request(
         os.getenv("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     with urllib.request.urlopen(request, timeout=120) as response:
         return json.loads(response.read())
 
 
+def validate_workflow_answer(question: dict[str, Any], answer: Any) -> tuple[bool, str | None]:
+    """Use the configured model to judge whether an answer meaningfully answers the field."""
+    if not model_name() or not isinstance(answer, str) or not answer.strip():
+        return True, None
+    if os.getenv("AI_VALIDATE_ANSWERS", os.getenv("OLLAMA_VALIDATE_ANSWERS", "1")).lower() not in {"1", "true", "yes"}:
+        return True, None
+
+    instruction = f"""Judge whether the volunteer's answer is a meaningful, plausible answer to the current question.
+
+Question: {question['prompt']}
+Expected input type: {question['type']}
+Required: {question.get('required', False)}
+Answer: {json.dumps(answer)}
+
+Mark invalid when the answer is random text, gibberish, unrelated, only filler, an obvious placeholder, or clearly not the requested kind of information. For a name, accept real names from any language and common punctuation, but reject strings that do not plausibly function as a person's name. For an email, reject keyboard mashing, random filler, and obvious throwaway placeholders in the local part even when the address is syntactically valid; accept plausible personal or organizational addresses, but do not claim to verify ownership. For descriptions and notes, accept brief answers if they address the question. Do not reject merely because an answer is unusual or unverifiable.
+
+If invalid, write one warm, concise retry message that explains what is needed and asks the same question again. Do not mention AI, validation, databases, or rules."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "valid": {"type": "boolean"},
+            "retry_message": {"type": ["string", "null"]},
+        },
+        "required": ["valid", "retry_message"],
+    }
+    try:
+        result = _chat(
+            [{"role": "user", "content": instruction}],
+            response_format=schema,
+        )
+        decision = json.loads(result["message"]["content"])
+        if decision["valid"] is True:
+            return True, None
+        retry = str(decision.get("retry_message") or "That answer doesn't seem to fit. Could you try again?").strip()
+        if len(retry) > 300:
+            retry = "That answer doesn't seem to fit. Could you try again?"
+        return False, retry
+    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError, RuntimeError, ValueError, TypeError, Exception):
+        # Model availability should never block an outreach log.
+        return True, None
+
+
 def shape_question(question: dict[str, Any], previous_answer: str | None = None) -> str:
     """Use the model for a conversational bridge while preserving the exact question."""
-    dynamic_questions = os.getenv("OLLAMA_DYNAMIC_QUESTIONS", "0").lower() in {
+    default_dynamic = "1" if os.getenv("OLLAMA_API_KEY") else "0"
+    dynamic_questions = os.getenv("AI_DYNAMIC_QUESTIONS", os.getenv("OLLAMA_DYNAMIC_QUESTIONS", default_dynamic)).lower() in {
         "1",
         "true",
         "yes",
@@ -65,13 +122,13 @@ Return one warm, professional sentence of no more than 12 words. Do not ask a qu
         if "?" in transition or len(transition.split()) > 16:
             raise ValueError("Unsafe transition")
         return f"{transition} {question['prompt']}"
-    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError, RuntimeError, ValueError):
+    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError, RuntimeError, ValueError, Exception):
         transition = "Thanks for sharing that." if previous_answer else "Let's get started."
         return f"{transition} {question['prompt']}"
 
 
 def open_conversation_reply(messages: list[dict[str, str]], message: str) -> str:
-    if not model_name():
+    if not ollama_model_name():
         return "Thank you for adding that context. I’ve included it in this session. You can review the interaction summary or add another note."
     try:
         result = _chat([*messages[-12:], {"role": "user", "content": message}])
@@ -86,4 +143,4 @@ def open_conversation_reply(messages: list[dict[str, str]], message: str) -> str
             )
         return reply
     except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"The local AI model is unavailable: {exc}") from exc
+        raise RuntimeError(f"The Ollama model is unavailable: {exc}") from exc

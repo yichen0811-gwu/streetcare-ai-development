@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .agent import model_name, open_conversation_reply, shape_question
+from .agent import model_name, open_conversation_reply, shape_question, validate_workflow_answer
 from .questionnaire import (
     Session,
     extract_volunteer_name,
@@ -228,7 +228,13 @@ def create_session(request: CreateSessionRequest) -> dict[str, Any]:
     for question in CONFIG["questions"]:
         account_field = question.get("account_field")
         if account_field and request.account_info.get(account_field):
-            session.answers[question["id"]] = request.account_info[account_field]
+            try:
+                session.answers[question["id"]] = normalize_answer(
+                    question,
+                    request.account_info[account_field],
+                )
+            except ValueError as exc:
+                raise HTTPException(422, f"Invalid {account_field}: {exc}") from exc
     session.messages.append({"role": "assistant", "content": CONFIG["intro"]})
     save_session(session)
     return {**response_for(session), "intro": CONFIG["intro"]}
@@ -254,6 +260,9 @@ def answer_question(session_id: str, request: AnswerRequest) -> dict[str, Any]:
         answer = normalize_answer(current, request.answer)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    answer_is_valid, retry_message = validate_workflow_answer(current, answer)
+    if not answer_is_valid:
+        raise HTTPException(422, retry_message or "That answer doesn't seem to fit. Could you try again?")
     captured_answers = {current["id"]: answer}
     if current["id"] == "volunteer_first_name" and isinstance(answer, str):
         captured_answers = extract_volunteer_name(answer)

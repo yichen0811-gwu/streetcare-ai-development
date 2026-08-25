@@ -206,9 +206,9 @@ function inputFor(question) {
   return `<div class="field"><input id="answer" type="${type}" ${question.required ? 'required' : ''} ${defaultDate} placeholder="Type or speak your reply…"></div>`;
 }
 
-async function renderQuestion(question) {
+async function renderQuestion(question, announce = true) {
   stopDictation();
-  await agentSays(question.prompt);
+  if (announce) await agentSays(question.prompt);
   const optionalButton = question.required
     ? ''
     : '<button type="button" class="skip skip-option" aria-label="Skip this optional question">Skip this question</button>';
@@ -275,15 +275,18 @@ async function renderQuestion(question) {
     const displayAnswer = otherText ? `${answerText} — ${otherText}` : answerText;
     bubble(displayAnswer, 'user');
     form.innerHTML = '';
+    const validationTyping = showTyping();
     try {
       const data = await api(`/api/v1/sessions/${sessionId}/answers`, {
         method: 'POST',
         body: JSON.stringify({question_id: question.id, answer, other_text: otherText}),
       });
+      validationTyping.remove();
       renderState(data);
     } catch (error) {
-      await agentSays(`I couldn't save that yet. ${error.message}`);
-      renderQuestion(question);
+      validationTyping.remove();
+      await agentSays(error.message);
+      renderQuestion(question, false);
     }
   }
 }

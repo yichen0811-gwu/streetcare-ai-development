@@ -45,6 +45,24 @@ cloudflared tunnel --url http://127.0.0.1:8001
 
 The generated `trycloudflare.com` URL is temporary and works only while this computer, Ollama, the API, and the tunnel are running. Quick Tunnels are for development demos, not production hosting.
 
+## Streamlit Community Cloud with Ollama Qwen
+
+The complete Streamlit version lives in `streamlit_app.py`. It keeps the questionnaire, conditional workflow, Qwen-assisted question transitions and answer validation, summary, and open conversation in one cloud-hosted app.
+
+1. Push this repository to GitHub.
+2. At [Streamlit Community Cloud](https://share.streamlit.io/), create an app and select `streamlit_app.py` as the entrypoint.
+3. Create an API key in your Ollama account.
+4. In the Streamlit app's **Advanced settings > Secrets**, add:
+
+```toml
+DEMO_PASSWORD = "a-password-to-share-with-testers"
+OLLAMA_API_KEY = "your-ollama-api-key"
+OLLAMA_URL = "https://ollama.com"
+OLLAMA_MODEL = "qwen3.5:cloud"
+```
+
+Use a Qwen model name that is currently available to your Ollama Cloud account. The key stays in Streamlit Secrets and must never be committed. If the Ollama settings are omitted, the deterministic questionnaire still works, but AI validation and open conversation use fallback behavior.
+
 ## Current privacy model
 
 This is an MVP, not a production data store. Do not enter real sensitive information until authentication, encryption, retention rules, audit logging, and organizational review have been added.

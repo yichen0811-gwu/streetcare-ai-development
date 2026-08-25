@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -129,6 +130,35 @@ class ApiFlowTests(unittest.TestCase):
                 "volunteer_last_name": "Rivera",
             },
         )
+
+    def test_api_rejects_junk_name_without_advancing(self):
+        created = self.client.post(
+            "/api/v1/sessions",
+            json={"timezone": "America/New_York", "account_info": {}},
+        ).json()
+        with patch.object(
+            main,
+            "validate_workflow_answer",
+            return_value=(False, "That doesn't sound like a name. What name should I use for you?"),
+        ):
+            response = self.client.post(
+                f"/api/v1/sessions/{created['session_id']}/answers",
+                json={"question_id": "volunteer_first_name", "answer": "qwerty"},
+            )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("What name should I use", response.json()["detail"])
+        state = self.client.get(f"/api/v1/sessions/{created['session_id']}").json()
+        self.assertEqual(state["question"]["id"], "volunteer_first_name")
+
+    def test_account_info_rejects_invalid_email(self):
+        response = self.client.post(
+            "/api/v1/sessions",
+            json={
+                "timezone": "America/New_York",
+                "account_info": {"first_name": "Alex", "email": "not-an-email"},
+            },
+        )
+        self.assertEqual(response.status_code, 422)
 
     def test_other_selection_requires_and_captures_detail(self):
         created = self.client.post(

@@ -35,10 +35,12 @@ def _chat(
         "model": model,
         "stream": False,
         "think": False,
-        "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "30m"),
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
-        "options": {"temperature": 0.25, "num_predict": 140},
     }
+    ollama_url = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    if ollama_url != "https://ollama.com":
+        payload["keep_alive"] = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
+        payload["options"] = {"temperature": 0.25, "num_predict": 140}
     if response_format is not None:
         payload["format"] = response_format
     elif structured:
@@ -51,7 +53,7 @@ def _chat(
     if os.getenv("OLLAMA_API_KEY"):
         headers["Authorization"] = f"Bearer {os.environ['OLLAMA_API_KEY']}"
     request = urllib.request.Request(
-        os.getenv("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat",
+        ollama_url + "/api/chat",
         data=json.dumps(payload).encode(),
         headers=headers,
     )
@@ -102,6 +104,16 @@ or
         if len(retry) > 300:
             retry = "That answer doesn't seem to fit. Could you try again?"
         return False, retry
+    except urllib.error.HTTPError as exc:
+        if exc.code in {401, 403}:
+            return False, "The Qwen service could not authenticate. Please ask the demo owner to update the Ollama API key."
+        if exc.code == 404:
+            return False, "The configured Qwen model is not available. Please ask the demo owner to check the Ollama model setting."
+        if exc.code == 429:
+            return False, "The Qwen service has reached its current usage limit. Please try again later."
+        return False, f"The Qwen service returned an HTTP {exc.code} error. Please try again shortly."
+    except (urllib.error.URLError, TimeoutError):
+        return False, "The Qwen service could not be reached. Please try again shortly."
     except Exception:
         return False, f"I couldn't verify that answer. {question['prompt']}"
 

@@ -1,5 +1,6 @@
 import json
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 from app.agent import validate_workflow_answer
@@ -61,6 +62,23 @@ class AgentValidationTests(unittest.TestCase):
             valid, retry = validate_workflow_answer(question, "qwerty")
         self.assertFalse(valid)
         self.assertEqual(retry, "Could you share a plausible name?")
+
+    def test_authentication_error_has_actionable_message(self):
+        question = {
+            "id": "volunteer_first_name",
+            "prompt": "What name should I use for you?",
+            "type": "text",
+            "required": True,
+        }
+        http_error = urllib.error.HTTPError(
+            "https://ollama.com/api/chat", 401, "Unauthorized", {}, None
+        )
+        with patch.dict("os.environ", {"OLLAMA_MODEL": "qwen3.5:cloud"}, clear=False), patch(
+            "app.agent._chat", side_effect=http_error
+        ):
+            valid, retry = validate_workflow_answer(question, "Alex")
+        self.assertFalse(valid)
+        self.assertIn("API key", retry)
 
 
 if __name__ == "__main__":

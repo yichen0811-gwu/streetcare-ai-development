@@ -49,10 +49,10 @@ st.markdown(
     [data-testid="stForm"] {background:transparent;border:0;padding:8px 0}
     .section-label {color:#708078;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:5px}
     .privacy {text-align:center;color:#8c9992;font-size:.72rem;margin-top:12px}
-    [data-testid="stChatInput"] {background:#fffefb;border:1px solid #bfcfc6;border-radius:20px;box-shadow:0 12px 32px rgba(20,61,48,.13)}
-    [data-testid="stBottom"] {background:linear-gradient(transparent,#f4f0e7 30%)}
+    [class*="st-key-composer_bar_"] {margin-top:12px;padding:10px 8px 4px;background:#f0f2f5;border-radius:18px;border:1px solid #d8dedb;box-shadow:0 8px 24px rgba(20,61,48,.10)}
+    [data-testid="stTextInput"] input {background:white;border-radius:20px;border:1px solid #d8dedb;min-height:44px}
     .composer-hint {text-align:center;color:#708078;font-size:.75rem;margin:.6rem 0 .2rem}
-    iframe[title="streamlit_mic_recorder.speech_to_text"] {height:48px!important}
+    iframe[title="streamlit_mic_recorder.speech_to_text"] {height:46px!important;margin-top:2px}
     @media(max-width:600px){.block-container{padding:0 .8rem 7rem}.header-card,.safety{margin-left:-.8rem;margin-right:-.8rem}.wa-row.assistant{padding-right:8%}.wa-row.user{padding-left:8%}}
     </style>
     """,
@@ -175,6 +175,33 @@ def render_message(item: dict[str, str]) -> None:
     )
 
 
+def message_composer(key: str, placeholder: str) -> tuple[str | None, str | None]:
+    with st.container(key=f"composer_bar_{key}"):
+        mic_column, text_column = st.columns([1, 7], vertical_alignment="bottom")
+        with mic_column:
+            voice = speech_to_text(
+                language="en",
+                start_prompt="🎙️",
+                stop_prompt="⏹️",
+                just_once=True,
+                use_container_width=True,
+                key=f"voice_{key}",
+            )
+        with text_column:
+            with st.form(f"composer_{key}", clear_on_submit=True, border=False):
+                input_column, send_column = st.columns([7, 1], vertical_alignment="bottom")
+                with input_column:
+                    typed = st.text_input(
+                        "Message",
+                        placeholder=placeholder,
+                        label_visibility="collapsed",
+                        key=f"text_{key}",
+                    )
+                with send_column:
+                    submitted = st.form_submit_button("➤", use_container_width=True)
+    return voice, typed if submitted and typed.strip() else None
+
+
 def structured_question_input(question: dict[str, Any]) -> tuple[Any, bool, bool]:
     kind = question["type"]
     qid = question["id"]
@@ -234,13 +261,9 @@ if session.phase == "questionnaire" and question:
                     st.rerun()
         else:
             st.markdown('<div class="composer-hint">Reply using the message box below.</div>', unsafe_allow_html=True)
-        voice_reply = speech_to_text(
-            language="en",
-            start_prompt="🎙️ Speak your answer",
-            stop_prompt="⏹ Stop recording",
-            just_once=True,
-            use_container_width=True,
-            key=f'voice_{question["id"]}',
+        voice_reply, typed_reply = message_composer(
+            question["id"],
+            "Type your reply…",
         )
         if voice_reply:
             try:
@@ -249,9 +272,9 @@ if session.phase == "questionnaire" and question:
                 st.error(str(exc))
             else:
                 st.rerun()
-        if reply_text := st.chat_input("Type your reply and press Enter…", key=f'chat_{question["id"]}'):
+        if typed_reply:
             try:
-                capture_answer(session, question, reply_text)
+                capture_answer(session, question, typed_reply)
             except ValueError as exc:
                 st.error(str(exc))
             else:
@@ -269,18 +292,14 @@ if session.phase == "questionnaire" and question:
 else:
     st.subheader("Interaction summary")
     st.code(make_summary(session), language=None)
-    voice_message = speech_to_text(
-        language="en",
-        start_prompt="🎙️ Speak to StreetCare Companion",
-        stop_prompt="⏹ Stop recording",
-        just_once=True,
-        use_container_width=True,
-        key="voice_open_conversation",
+    voice_message, typed_message = message_composer(
+        "open_conversation",
+        "Message StreetCare Companion…",
     )
     if voice_message:
         continue_conversation(session, voice_message)
-    if message := st.chat_input("Message StreetCare Companion…"):
-        continue_conversation(session, message)
+    if typed_message:
+        continue_conversation(session, typed_message)
 
 if st.button("Start a new test session"):
     st.session_state.session = new_session()

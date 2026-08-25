@@ -139,7 +139,13 @@ def answer_label(value: Any) -> str:
 
 
 def capture_answer(session: Session, question: dict[str, Any], raw: Any) -> None:
-    answer = normalize_answer(question, raw)
+    # Show every submitted attempt immediately. Previously rejected answers
+    # were never added to the UI, which made them appear to disappear.
+    st.session_state.ui_messages.append({"role": "user", "content": answer_label(raw)})
+    try:
+        answer = normalize_answer(question, raw)
+    except ValueError as exc:
+        raise AnswerValidationError(str(exc)) from exc
     valid, retry_message = validate_workflow_answer(question, answer)
     if not valid:
         raise AnswerValidationError(retry_message or "That answer doesn't seem to fit. Could you try again?")
@@ -153,7 +159,6 @@ def capture_answer(session: Session, question: dict[str, Any], raw: Any) -> None
             {"role": "user", "content": answer_label(answer)},
         ]
     )
-    st.session_state.ui_messages.append({"role": "user", "content": answer_label(answer)})
     st.session_state.prompted_question_id = None
     if session.next_question(CONFIG) is None:
         session.phase = "conversation"

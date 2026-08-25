@@ -28,19 +28,19 @@ st.markdown(
     <style>
     #MainMenu, footer {visibility:hidden}
     .stApp {background:radial-gradient(circle at 15% 5%,#fff9e9 0,transparent 28%),linear-gradient(145deg,#eef3ee,#f4f0e7)}
-    .block-container {max-width:820px;min-height:calc(100vh - 2rem);padding:0 1.5rem 7rem;background-color:#efeae2;background-image:radial-gradient(rgba(60,80,68,.045) 1px,transparent 1px);background-size:18px 18px;box-shadow:0 0 55px rgba(20,61,48,.13)}
-    .header-card {position:sticky;top:0;z-index:10;margin:0 -1.5rem;background:#075e54;padding:14px 20px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+    .block-container {max-width:820px;min-height:100vh;padding:0 1.5rem 8rem;background-color:#efeae2;background-image:radial-gradient(rgba(60,80,68,.045) 1px,transparent 1px);background-size:18px 18px;box-shadow:0 0 55px rgba(20,61,48,.13);overflow:visible}
+    .header-card {position:relative;z-index:10;margin:0 -1.5rem;background:#075e54;padding:16px 72px 16px 20px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
     .header-line {display:flex;align-items:center;gap:12px}
     .header-avatar {width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#d9eee7;font-size:21px}
     .header-title {font-weight:750;color:white;font-size:1.02rem}
     .header-subtitle {color:#d8eee9;font-size:.75rem;margin-top:2px}
     .status-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:#64d894;margin-right:5px}
     .safety {color:#725f3a;background:#fff8dc;padding:8px 12px;font-size:.73rem;margin:0 -1.5rem 1.2rem;text-align:center;border-bottom:1px solid #eadcaf}
-    .wa-row {display:flex;width:100%;margin:7px 0;align-items:flex-end;gap:7px}
+    .wa-row {display:flex;width:100%;margin:9px 0;align-items:flex-end;gap:7px;overflow:visible;padding-top:2px;padding-bottom:2px}
     .wa-row.assistant {justify-content:flex-start;padding-right:18%}
     .wa-row.user {justify-content:flex-end;padding-left:18%}
     .wa-avatar {flex:0 0 29px;width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#d7ebe3;font-size:14px;margin-bottom:2px}
-    .wa-bubble {position:relative;max-width:100%;padding:9px 12px 8px;border-radius:8px;line-height:1.45;font-size:.94rem;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px rgba(0,0,0,.10)}
+    .wa-bubble {position:relative;max-width:100%;min-height:38px;padding:10px 13px 11px;border-radius:8px;line-height:1.55;font-size:.94rem;white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible;box-shadow:0 1px 1px rgba(0,0,0,.10)}
     .assistant .wa-bubble {background:#fff;color:#1f2c2a;border-top-left-radius:2px}
     .user .wa-bubble {background:#d9fdd3;color:#1f2c2a;border-top-right-radius:2px}
     .assistant .wa-bubble:before {content:"";position:absolute;left:-7px;top:0;border-top:8px solid #fff;border-left:8px solid transparent}
@@ -50,10 +50,12 @@ st.markdown(
     .section-label {color:#708078;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:5px}
     .privacy {text-align:center;color:#8c9992;font-size:.72rem;margin-top:12px}
     [class*="st-key-composer_bar_"] {margin-top:12px;padding:10px 8px 4px;background:#f0f2f5;border-radius:18px;border:1px solid #d8dedb;box-shadow:0 8px 24px rgba(20,61,48,.10)}
-    [data-testid="stTextInput"] input {background:white;border-radius:20px;border:1px solid #d8dedb;min-height:44px}
+    [data-testid="stTextInput"] input {background:white;border-radius:20px;border:1px solid #d8dedb;min-height:46px;line-height:1.4;padding-top:10px;padding-bottom:10px}
+    .st-key-header_restart {position:absolute;top:14px;right:max(1rem,calc((100vw - 790px)/2 + 1.5rem));z-index:999}
+    .st-key-header_restart button {min-height:42px!important;width:42px!important;border-radius:50%!important;border:1px solid rgba(255,255,255,.45)!important;background:rgba(255,255,255,.12)!important;color:white!important;font-size:1.2rem!important;padding:0!important}
     .composer-hint {text-align:center;color:#708078;font-size:.75rem;margin:.6rem 0 .2rem}
-    iframe[title="streamlit_mic_recorder.speech_to_text"] {height:46px!important;margin-top:2px}
-    @media(max-width:600px){.block-container{padding:0 .8rem 7rem}.header-card,.safety{margin-left:-.8rem;margin-right:-.8rem}.wa-row.assistant{padding-right:8%}.wa-row.user{padding-left:8%}}
+    iframe[title="streamlit_mic_recorder.speech_to_text"] {height:52px!important;margin-top:0;overflow:visible}
+    @media(max-width:600px){.block-container{padding:0 .8rem 8rem}.header-card,.safety{margin-left:-.8rem;margin-right:-.8rem}.wa-row.assistant{padding-right:8%}.wa-row.user{padding-left:8%}.st-key-header_restart{right:.8rem}}
     </style>
     """,
     unsafe_allow_html=True,
@@ -244,6 +246,12 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+if st.button("↻", key="header_restart", help="Start a new test session"):
+    st.session_state.session = new_session()
+    st.session_state.ui_messages = [{"role": "assistant", "content": CONFIG["intro"]}]
+    st.session_state.prompted_question_id = None
+    st.rerun()
+
 for item in st.session_state.ui_messages:
     render_message(item)
 
@@ -300,11 +308,5 @@ else:
         continue_conversation(session, voice_message)
     if typed_message:
         continue_conversation(session, typed_message)
-
-if st.button("Start a new test session"):
-    st.session_state.session = new_session()
-    st.session_state.ui_messages = [{"role": "assistant", "content": CONFIG["intro"]}]
-    st.session_state.prompted_question_id = None
-    st.rerun()
 
 st.markdown('<div class="privacy">Demo responses are temporary and may be cleared at any time.</div>', unsafe_allow_html=True)

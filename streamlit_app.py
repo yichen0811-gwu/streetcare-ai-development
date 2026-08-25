@@ -28,7 +28,7 @@ st.markdown(
     <style>
     #MainMenu, footer {visibility:hidden}
     .stApp {background:radial-gradient(circle at 15% 5%,#fff9e9 0,transparent 28%),linear-gradient(145deg,#eef3ee,#f4f0e7)}
-    .block-container {max-width:820px;min-height:100vh;padding:0 1.5rem 8rem;background-color:#efeae2;background-image:radial-gradient(rgba(60,80,68,.045) 1px,transparent 1px);background-size:18px 18px;box-shadow:0 0 55px rgba(20,61,48,.13);overflow:visible}
+    .block-container {max-width:820px;min-height:100vh;padding:3.5rem 1.5rem 4.5rem;background-color:#efeae2;background-image:radial-gradient(rgba(60,80,68,.045) 1px,transparent 1px);background-size:18px 18px;box-shadow:0 0 55px rgba(20,61,48,.13);overflow:visible}
     .header-card {position:relative;z-index:10;margin:0 -1.5rem;background:#075e54;padding:16px 72px 16px 20px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
     .header-line {display:flex;align-items:center;gap:12px}
     .header-avatar {width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#d9eee7;font-size:21px}
@@ -49,16 +49,18 @@ st.markdown(
     [data-testid="stForm"] {background:transparent;border:0;padding:8px 0}
     .section-label {color:#708078;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:5px}
     .privacy {text-align:center;color:#8c9992;font-size:.72rem;margin-top:12px}
-    .access-spacer {height:3.5rem}
+    .access-spacer {height:0}
     .access-title {font-size:1.65rem;font-weight:750;line-height:1.4;color:#19372f;margin:0 0 .6rem;overflow:visible}
     .access-copy {line-height:1.55;color:#52645e;margin-bottom:1rem}
-    [class*="st-key-composer_bar_"] {margin-top:12px;padding:10px 8px 4px;background:#f0f2f5;border-radius:18px;border:1px solid #d8dedb;box-shadow:0 8px 24px rgba(20,61,48,.10)}
-    [data-testid="stTextInput"] input {background:white;border-radius:20px;border:1px solid #d8dedb;min-height:46px;line-height:1.4;padding-top:10px;padding-bottom:10px}
-    .st-key-header_restart {position:absolute;top:14px;right:max(1rem,calc((100vw - 790px)/2 + 1.5rem));z-index:999}
+    [class*="st-key-composer_bar_"] {margin-top:8px;padding:4px 6px 2px;background:#f0f2f5;border-radius:15px;border:1px solid #d8dedb;box-shadow:0 5px 16px rgba(20,61,48,.08)}
+    [class*="st-key-composer_bar_"] [data-testid="stVerticalBlock"] {gap:0!important}
+    [data-testid="stTextInput"] input {background:white;border-radius:18px;border:1px solid #d8dedb;min-height:40px;height:40px;line-height:1.25;padding-top:7px;padding-bottom:7px}
+    [class*="st-key-composer_bar_"] button {min-height:40px!important;height:40px!important;padding-top:0!important;padding-bottom:0!important}
+    .st-key-header_restart {position:absolute;top:4.2rem;right:max(1rem,calc((100vw - 790px)/2 + 1.5rem));z-index:999}
     .st-key-header_restart button {min-height:42px!important;width:42px!important;border-radius:50%!important;border:1px solid rgba(255,255,255,.45)!important;background:rgba(255,255,255,.12)!important;color:white!important;font-size:1.2rem!important;padding:0!important}
     .composer-hint {text-align:center;color:#708078;font-size:.75rem;margin:.6rem 0 .2rem}
-    iframe[title="streamlit_mic_recorder.speech_to_text"] {height:52px!important;margin-top:0;overflow:visible}
-    @media(max-width:600px){.block-container{padding:0 .8rem 8rem}.header-card,.safety{margin-left:-.8rem;margin-right:-.8rem}.wa-row.assistant{padding-right:8%}.wa-row.user{padding-left:8%}.st-key-header_restart{right:.8rem}}
+    iframe[title="streamlit_mic_recorder.speech_to_text"] {height:42px!important;margin:0;overflow:visible}
+    @media(max-width:600px){.block-container{padding:3.25rem .8rem 4rem}.header-card,.safety{margin-left:-.8rem;margin-right:-.8rem}.wa-row.assistant{padding-right:8%}.wa-row.user{padding-left:8%}.st-key-header_restart{right:.8rem;top:3.9rem}}
     </style>
     """,
     unsafe_allow_html=True,

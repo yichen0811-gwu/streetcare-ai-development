@@ -58,10 +58,10 @@ The complete Streamlit version lives in `streamlit_app.py`. It keeps the questio
 DEMO_PASSWORD = "a-password-to-share-with-testers"
 OLLAMA_API_KEY = "your-ollama-api-key"
 OLLAMA_URL = "https://ollama.com"
-OLLAMA_MODEL = "qwen3.5:397b"
+OLLAMA_MODEL = "gpt-oss:20b"
 ```
 
-Use a Qwen model name that is currently available to your Ollama Cloud account. The key stays in Streamlit Secrets and must never be committed. If the Ollama settings are omitted, the deterministic questionnaire still works, but AI validation and open conversation use fallback behavior.
+Use a model name that is available to your Ollama Cloud account. `gpt-oss:20b` works with the basic account used to verify this demo. The key stays in Streamlit Secrets and must never be committed. If the Ollama settings are omitted, the deterministic questionnaire still works, but AI validation and open conversation use fallback behavior.
 
 ## Current privacy model
 

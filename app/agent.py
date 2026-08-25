@@ -34,7 +34,7 @@ def _chat(
     payload: dict[str, Any] = {
         "model": model,
         "stream": False,
-        "think": False,
+        "think": "low" if model.startswith("gpt-oss") else False,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
     }
     ollama_url = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -96,7 +96,7 @@ or
         object_start = raw_decision.find("{")
         object_end = raw_decision.rfind("}")
         if object_start < 0 or object_end < object_start:
-            raise ValueError("Qwen did not return a JSON decision")
+            raise ValueError("The model did not return a JSON decision")
         decision = json.loads(raw_decision[object_start : object_end + 1])
         if decision["valid"] is True:
             return True, None
@@ -106,16 +106,16 @@ or
         return False, retry
     except urllib.error.HTTPError as exc:
         if exc.code == 401:
-            return False, "The Qwen service could not authenticate. Please ask the demo owner to update the Ollama API key."
+            return False, "The Ollama AI service could not authenticate. Please ask the demo owner to update the Ollama API key."
         if exc.code == 403:
-            return False, "This Ollama Cloud model is not enabled for the current account. The demo owner needs to enable model access or upgrade the Ollama plan."
+            return False, "This Ollama Cloud model is not enabled for the current account. The demo owner needs to select an available model or upgrade the Ollama plan."
         if exc.code == 404:
-            return False, "The configured Qwen model is not available. Please ask the demo owner to check the Ollama model setting."
+            return False, "The configured Ollama model is not available. Please ask the demo owner to check the model setting."
         if exc.code == 429:
-            return False, "The Qwen service has reached its current usage limit. Please try again later."
-        return False, f"The Qwen service returned an HTTP {exc.code} error. Please try again shortly."
+            return False, "The Ollama AI service has reached its current usage limit. Please try again later."
+        return False, f"The Ollama AI service returned an HTTP {exc.code} error. Please try again shortly."
     except (urllib.error.URLError, TimeoutError):
-        return False, "The Qwen service could not be reached. Please try again shortly."
+        return False, "The Ollama AI service could not be reached. Please try again shortly."
     except Exception:
         return False, f"I couldn't verify that answer. {question['prompt']}"
 

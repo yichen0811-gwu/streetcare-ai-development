@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+import html
 import os
 import uuid
 from datetime import date, datetime, time, timezone
@@ -27,16 +28,24 @@ st.markdown(
     <style>
     #MainMenu, footer {visibility:hidden}
     .stApp {background:radial-gradient(circle at 15% 5%,#fff9e9 0,transparent 28%),linear-gradient(145deg,#eef3ee,#f4f0e7)}
-    .block-container {max-width:820px;min-height:calc(100vh - 2rem);padding:1.25rem 2rem 7rem;background:#fffefb;box-shadow:0 0 55px rgba(20,61,48,.10)}
-    .header-card {position:sticky;top:0;z-index:10;background:rgba(255,254,251,.96);backdrop-filter:blur(14px);border-bottom:1px solid #dfe4df;padding:15px 4px 13px}
-    .header-title {font-weight:750;color:#19372f;font-size:1.05rem}
-    .header-subtitle {color:#708078;font-size:.78rem;margin-top:3px}
-    .status-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:#49a671;margin-right:6px}
-    .safety {color:#8a7650;padding:8px 4px 13px;font-size:.76rem;margin-bottom:1.2rem;border-bottom:1px solid #eee9dc}
-    [data-testid="stChatMessage"] {border:0;border-radius:18px;padding:10px 15px;margin:9px 0;box-shadow:none}
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {background:#174c3b;color:white;margin-left:14%}
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {background:#e9f1ec;margin-right:10%}
-    [data-testid="stChatMessage"] p {line-height:1.5}
+    .block-container {max-width:820px;min-height:calc(100vh - 2rem);padding:0 1.5rem 7rem;background-color:#efeae2;background-image:radial-gradient(rgba(60,80,68,.045) 1px,transparent 1px);background-size:18px 18px;box-shadow:0 0 55px rgba(20,61,48,.13)}
+    .header-card {position:sticky;top:0;z-index:10;margin:0 -1.5rem;background:#075e54;padding:14px 20px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+    .header-line {display:flex;align-items:center;gap:12px}
+    .header-avatar {width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#d9eee7;font-size:21px}
+    .header-title {font-weight:750;color:white;font-size:1.02rem}
+    .header-subtitle {color:#d8eee9;font-size:.75rem;margin-top:2px}
+    .status-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:#64d894;margin-right:5px}
+    .safety {color:#725f3a;background:#fff8dc;padding:8px 12px;font-size:.73rem;margin:0 -1.5rem 1.2rem;text-align:center;border-bottom:1px solid #eadcaf}
+    .wa-row {display:flex;width:100%;margin:7px 0;align-items:flex-end;gap:7px}
+    .wa-row.assistant {justify-content:flex-start;padding-right:18%}
+    .wa-row.user {justify-content:flex-end;padding-left:18%}
+    .wa-avatar {flex:0 0 29px;width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#d7ebe3;font-size:14px;margin-bottom:2px}
+    .wa-bubble {position:relative;max-width:100%;padding:9px 12px 8px;border-radius:8px;line-height:1.45;font-size:.94rem;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px rgba(0,0,0,.10)}
+    .assistant .wa-bubble {background:#fff;color:#1f2c2a;border-top-left-radius:2px}
+    .user .wa-bubble {background:#d9fdd3;color:#1f2c2a;border-top-right-radius:2px}
+    .assistant .wa-bubble:before {content:"";position:absolute;left:-7px;top:0;border-top:8px solid #fff;border-left:8px solid transparent}
+    .user .wa-bubble:after {content:"";position:absolute;right:-7px;top:0;border-top:8px solid #d9fdd3;border-right:8px solid transparent}
+    .wa-section {color:#66756f;font-size:.65rem;text-transform:uppercase;letter-spacing:.07em;font-weight:750;margin-bottom:3px}
     [data-testid="stForm"] {background:transparent;border:0;padding:8px 0}
     .section-label {color:#708078;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:5px}
     .privacy {text-align:center;color:#8c9992;font-size:.72rem;margin-top:12px}
@@ -44,7 +53,7 @@ st.markdown(
     [data-testid="stBottom"] {background:linear-gradient(transparent,#f4f0e7 30%)}
     .composer-hint {text-align:center;color:#708078;font-size:.75rem;margin:.6rem 0 .2rem}
     iframe[title="streamlit_mic_recorder.speech_to_text"] {height:48px!important}
-    @media(max-width:600px){.block-container{padding:0 1rem 7rem}.header-card{padding-top:14px}}
+    @media(max-width:600px){.block-container{padding:0 .8rem 7rem}.header-card,.safety{margin-left:-.8rem;margin-right:-.8rem}.wa-row.assistant{padding-right:8%}.wa-row.user{padding-left:8%}}
     </style>
     """,
     unsafe_allow_html=True,
@@ -153,6 +162,19 @@ def continue_conversation(session: Session, message: str) -> None:
     st.rerun()
 
 
+def render_message(item: dict[str, str]) -> None:
+    role = "user" if item["role"] == "user" else "assistant"
+    section = html.escape(item.get("section", ""))
+    content = html.escape(item["content"])
+    avatar = "🌿" if role == "assistant" else ""
+    section_html = f'<div class="wa-section">{section}</div>' if section else ""
+    avatar_html = f'<div class="wa-avatar">{avatar}</div>' if role == "assistant" else ""
+    st.markdown(
+        f'<div class="wa-row {role}">{avatar_html}<div class="wa-bubble">{section_html}{content}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
 def structured_question_input(question: dict[str, Any]) -> tuple[Any, bool, bool]:
     kind = question["type"]
     qid = question["id"]
@@ -185,8 +207,10 @@ ensure_question_prompt(session, question)
 st.markdown(
     """
     <div class="header-card">
-      <div class="header-title">🌿 StreetCare Companion</div>
-      <div class="header-subtitle"><span class="status-dot"></span>Here to help with your outreach log</div>
+      <div class="header-line"><div class="header-avatar">🌿</div><div>
+        <div class="header-title">StreetCare Companion</div>
+        <div class="header-subtitle"><span class="status-dot"></span>online · outreach support</div>
+      </div></div>
     </div>
     <div class="safety"><strong>Prototype demo</strong> · Use test information only. Do not enter real names, contact details, or sensitive outreach information.</div>
     """,
@@ -194,10 +218,7 @@ st.markdown(
 )
 
 for item in st.session_state.ui_messages:
-    with st.chat_message(item["role"], avatar="🌿" if item["role"] == "assistant" else "👤"):
-        if item.get("section"):
-            st.markdown(f'<div class="section-label">{item["section"]}</div>', unsafe_allow_html=True)
-        st.write(item["content"])
+    render_message(item)
 
 if session.phase == "questionnaire" and question:
     text_kinds = {"text", "email", "tel", "location", "textarea"}

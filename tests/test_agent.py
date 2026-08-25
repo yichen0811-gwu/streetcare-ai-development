@@ -1,0 +1,47 @@
+import json
+import unittest
+from unittest.mock import patch
+
+from app.agent import validate_workflow_answer
+
+
+class AgentValidationTests(unittest.TestCase):
+    def test_model_validates_non_text_answers(self):
+        question = {
+            "id": "assistance_types",
+            "prompt": "What support did you provide?",
+            "type": "multi_select",
+            "required": True,
+        }
+        model_response = {
+            "message": {
+                "content": json.dumps(
+                    {"valid": False, "retry_message": "Please choose the support that was actually provided."}
+                )
+            }
+        }
+        with patch.dict("os.environ", {"OLLAMA_MODEL": "qwen-test"}, clear=False), patch(
+            "app.agent._chat", return_value=model_response
+        ) as chat:
+            valid, retry = validate_workflow_answer(question, ["Food & Water"])
+        self.assertFalse(valid)
+        self.assertIn("actually provided", retry)
+        chat.assert_called_once()
+
+    def test_configured_model_failure_does_not_accept_answer(self):
+        question = {
+            "id": "person_description",
+            "prompt": "Describe the person you met.",
+            "type": "textarea",
+            "required": True,
+        }
+        with patch.dict("os.environ", {"OLLAMA_MODEL": "qwen-test"}, clear=False), patch(
+            "app.agent._chat", side_effect=RuntimeError("offline")
+        ):
+            valid, retry = validate_workflow_answer(question, "Adult requesting support")
+        self.assertFalse(valid)
+        self.assertIn("couldn't validate", retry)
+
+
+if __name__ == "__main__":
+    unittest.main()

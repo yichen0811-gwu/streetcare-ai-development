@@ -61,7 +61,8 @@ def _chat(
 
 def validate_workflow_answer(question: dict[str, Any], answer: Any) -> tuple[bool, str | None]:
     """Use the configured model to judge whether an answer meaningfully answers the field."""
-    if not model_name() or not isinstance(answer, str) or not answer.strip():
+    is_blank = answer is None or answer == "" or answer == []
+    if not model_name() or is_blank:
         return True, None
     if os.getenv("AI_VALIDATE_ANSWERS", os.getenv("OLLAMA_VALIDATE_ANSWERS", "1")).lower() not in {"1", "true", "yes"}:
         return True, None
@@ -71,9 +72,9 @@ def validate_workflow_answer(question: dict[str, Any], answer: Any) -> tuple[boo
 Question: {question['prompt']}
 Expected input type: {question['type']}
 Required: {question.get('required', False)}
-Answer: {json.dumps(answer)}
+Answer: {json.dumps(answer, ensure_ascii=False)}
 
-Mark invalid when the answer is random text, gibberish, unrelated, only filler, an obvious placeholder, or clearly not the requested kind of information. For a name, accept real names from any language and common punctuation, but reject strings that do not plausibly function as a person's name. For an email, reject keyboard mashing, random filler, and obvious throwaway placeholders in the local part even when the address is syntactically valid; accept plausible personal or organizational addresses, but do not claim to verify ownership. For descriptions and notes, accept brief answers if they address the question. Do not reject merely because an answer is unusual or unverifiable.
+Mark invalid when the answer is random text, gibberish, unrelated, only filler, an obvious placeholder, internally inconsistent, clearly fabricated, or clearly not the requested kind of information. Apply this judgment to text, dates, times, single selections, and multi-selections. For a name, accept real names from any language and common punctuation, but reject strings that do not plausibly function as a person's name. For an email, reject keyboard mashing, random filler, and obvious throwaway placeholders in the local part even when the address is syntactically valid; accept plausible personal or organizational addresses, but do not claim to verify ownership. For descriptions and notes, accept brief answers if they address the question. For predefined choices, accept allowed selections unless they conflict with the question. Do not reject merely because an answer is unusual or unverifiable.
 
 If invalid, write one warm, concise retry message that explains what is needed and asks the same question again. Do not mention AI, validation, databases, or rules."""
     schema = {
@@ -96,9 +97,8 @@ If invalid, write one warm, concise retry message that explains what is needed a
         if len(retry) > 300:
             retry = "That answer doesn't seem to fit. Could you try again?"
         return False, retry
-    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError, RuntimeError, ValueError, TypeError, Exception):
-        # Model availability should never block an outreach log.
-        return True, None
+    except Exception:
+        return False, "I couldn't validate that response just now. Please try answering this question again in a moment."
 
 
 def shape_question(question: dict[str, Any], previous_answer: str | None = None) -> str:

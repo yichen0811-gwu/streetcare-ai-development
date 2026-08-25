@@ -16,6 +16,10 @@ from app.questionnaire import Session, extract_volunteer_name, load_questionnair
 
 CONFIG = load_questionnaire()
 
+
+class AnswerValidationError(ValueError):
+    """Raised when Qwen asks the user to answer the current question again."""
+
 st.set_page_config(
     page_title="StreetCare Outreach Companion",
     page_icon="🌿",
@@ -138,7 +142,7 @@ def capture_answer(session: Session, question: dict[str, Any], raw: Any) -> None
     answer = normalize_answer(question, raw)
     valid, retry_message = validate_workflow_answer(question, answer)
     if not valid:
-        raise ValueError(retry_message or "That answer doesn't seem to fit. Could you try again?")
+        raise AnswerValidationError(retry_message or "That answer doesn't seem to fit. Could you try again?")
     captured = {question["id"]: answer}
     if question["id"] == "volunteer_first_name" and isinstance(answer, str):
         captured = extract_volunteer_name(answer)
@@ -212,6 +216,11 @@ def message_composer(key: str, placeholder: str) -> tuple[str | None, str | None
     return voice, typed if submitted and typed.strip() else None
 
 
+def show_retry(error: AnswerValidationError) -> None:
+    st.session_state.ui_messages.append({"role": "assistant", "content": str(error)})
+    st.rerun()
+
+
 def structured_question_input(question: dict[str, Any]) -> tuple[Any, bool, bool]:
     kind = question["type"]
     qid = question["id"]
@@ -271,6 +280,8 @@ if session.phase == "questionnaire" and question:
             if st.button("Skip this question", key=f'skip_{question["id"]}', use_container_width=True):
                 try:
                     capture_answer(session, question, "")
+                except AnswerValidationError as exc:
+                    show_retry(exc)
                 except ValueError as exc:
                     st.error(str(exc))
                 else:
@@ -284,6 +295,8 @@ if session.phase == "questionnaire" and question:
         if voice_reply:
             try:
                 capture_answer(session, question, voice_reply)
+            except AnswerValidationError as exc:
+                show_retry(exc)
             except ValueError as exc:
                 st.error(str(exc))
             else:
@@ -291,6 +304,8 @@ if session.phase == "questionnaire" and question:
         if typed_reply:
             try:
                 capture_answer(session, question, typed_reply)
+            except AnswerValidationError as exc:
+                show_retry(exc)
             except ValueError as exc:
                 st.error(str(exc))
             else:
@@ -301,6 +316,8 @@ if session.phase == "questionnaire" and question:
             if submitted or skipped:
                 try:
                     capture_answer(session, question, "" if skipped else value)
+                except AnswerValidationError as exc:
+                    show_retry(exc)
                 except ValueError as exc:
                     st.error(str(exc))
                 else:

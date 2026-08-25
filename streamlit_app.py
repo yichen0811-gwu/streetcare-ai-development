@@ -49,6 +49,9 @@ st.markdown(
     [data-testid="stForm"] {background:transparent;border:0;padding:8px 0}
     .section-label {color:#708078;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:5px}
     .privacy {text-align:center;color:#8c9992;font-size:.72rem;margin-top:12px}
+    .access-spacer {height:3.5rem}
+    .access-title {font-size:1.65rem;font-weight:750;line-height:1.4;color:#19372f;margin:0 0 .6rem;overflow:visible}
+    .access-copy {line-height:1.55;color:#52645e;margin-bottom:1rem}
     [class*="st-key-composer_bar_"] {margin-top:12px;padding:10px 8px 4px;background:#f0f2f5;border-radius:18px;border:1px solid #d8dedb;box-shadow:0 8px 24px rgba(20,61,48,.10)}
     [data-testid="stTextInput"] input {background:white;border-radius:20px;border:1px solid #d8dedb;min-height:46px;line-height:1.4;padding-top:10px;padding-bottom:10px}
     .st-key-header_restart {position:absolute;top:14px;right:max(1rem,calc((100vw - 790px)/2 + 1.5rem));z-index:999}
@@ -80,8 +83,11 @@ def require_demo_password() -> None:
     expected = secret("DEMO_PASSWORD")
     if not expected or st.session_state.get("authenticated"):
         return
-    st.markdown("## StreetCare Companion")
-    st.write("This prototype is password protected. Enter the demo password to continue.")
+    st.markdown(
+        '<div class="access-spacer"></div><div class="access-title">🌿 StreetCare Companion</div>'
+        '<div class="access-copy">This prototype is password protected. Enter the demo password to continue.</div>',
+        unsafe_allow_html=True,
+    )
     with st.form("access_form"):
         supplied = st.text_input("Demo password", type="password")
         submitted = st.form_submit_button("Continue", use_container_width=True)

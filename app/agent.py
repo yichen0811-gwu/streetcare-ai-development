@@ -76,21 +76,26 @@ Answer: {json.dumps(answer, ensure_ascii=False)}
 
 Mark invalid when the answer is random text, gibberish, unrelated, only filler, an obvious placeholder, internally inconsistent, clearly fabricated, or clearly not the requested kind of information. Apply this judgment to text, dates, times, single selections, and multi-selections. For a name, accept real names from any language and common punctuation, but reject strings that do not plausibly function as a person's name. For an email, reject keyboard mashing, random filler, and obvious throwaway placeholders in the local part even when the address is syntactically valid; accept plausible personal or organizational addresses, but do not claim to verify ownership. For descriptions and notes, accept brief answers if they address the question. For predefined choices, accept allowed selections unless they conflict with the question. Do not reject merely because an answer is unusual or unverifiable.
 
-If invalid, write one warm, concise retry message that explains what is needed and asks the same question again. Do not mention AI, validation, databases, or rules."""
-    schema = {
-        "type": "object",
-        "properties": {
-            "valid": {"type": "boolean"},
-            "retry_message": {"type": ["string", "null"]},
-        },
-        "required": ["valid", "retry_message"],
-    }
+If invalid, write one warm, concise retry message that explains what is needed and asks the same question again. Do not mention AI, validation, databases, or rules.
+
+Return only a JSON object in this exact shape, without markdown or commentary:
+{{"valid": true, "retry_message": null}}
+or
+{{"valid": false, "retry_message": "A warm retry question specific to this field."}}"""
     try:
-        result = _chat(
-            [{"role": "user", "content": instruction}],
-            response_format=schema,
-        )
-        decision = json.loads(result["message"]["content"])
+        # Some Ollama Cloud Qwen variants do not consistently support the
+        # structured `format` parameter. Request JSON in the prompt and parse
+        # it defensively instead so validation works across local and cloud.
+        result = _chat([{"role": "user", "content": instruction}])
+        raw_decision = result["message"]["content"].strip()
+        if raw_decision.startswith("```"):
+            raw_decision = raw_decision.removeprefix("```json").removeprefix("```")
+            raw_decision = raw_decision.removesuffix("```").strip()
+        object_start = raw_decision.find("{")
+        object_end = raw_decision.rfind("}")
+        if object_start < 0 or object_end < object_start:
+            raise ValueError("Qwen did not return a JSON decision")
+        decision = json.loads(raw_decision[object_start : object_end + 1])
         if decision["valid"] is True:
             return True, None
         retry = str(decision.get("retry_message") or "That answer doesn't seem to fit. Could you try again?").strip()
@@ -98,7 +103,7 @@ If invalid, write one warm, concise retry message that explains what is needed a
             retry = "That answer doesn't seem to fit. Could you try again?"
         return False, retry
     except Exception:
-        return False, "I couldn't validate that response just now. Please try answering this question again in a moment."
+        return False, f"I couldn't verify that answer. {question['prompt']}"
 
 
 def shape_question(question: dict[str, Any], previous_answer: str | None = None) -> str:

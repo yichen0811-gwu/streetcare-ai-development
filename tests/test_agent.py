@@ -40,7 +40,27 @@ class AgentValidationTests(unittest.TestCase):
         ):
             valid, retry = validate_workflow_answer(question, "Adult requesting support")
         self.assertFalse(valid)
-        self.assertIn("couldn't validate", retry)
+        self.assertIn("couldn't verify", retry)
+        self.assertIn(question["prompt"], retry)
+
+    def test_validator_accepts_qwen_json_code_fence(self):
+        question = {
+            "id": "volunteer_first_name",
+            "prompt": "What name should I use for you?",
+            "type": "text",
+            "required": True,
+        }
+        model_response = {
+            "message": {
+                "content": '```json\n{"valid": false, "retry_message": "Could you share a plausible name?"}\n```'
+            }
+        }
+        with patch.dict("os.environ", {"OLLAMA_MODEL": "qwen-test"}, clear=False), patch(
+            "app.agent._chat", return_value=model_response
+        ):
+            valid, retry = validate_workflow_answer(question, "qwerty")
+        self.assertFalse(valid)
+        self.assertEqual(retry, "Could you share a plausible name?")
 
 
 if __name__ == "__main__":

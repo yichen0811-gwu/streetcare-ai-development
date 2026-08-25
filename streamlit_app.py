@@ -7,8 +7,9 @@ from datetime import date, datetime, time, timezone
 from typing import Any
 
 import streamlit as st
+from streamlit_mic_recorder import speech_to_text
 
-from app.agent import model_name, open_conversation_reply, shape_question, validate_workflow_answer
+from app.agent import open_conversation_reply, shape_question, validate_workflow_answer
 from app.questionnaire import Session, extract_volunteer_name, load_questionnaire, make_summary, normalize_answer
 
 
@@ -26,23 +27,24 @@ st.markdown(
     <style>
     #MainMenu, footer {visibility:hidden}
     .stApp {background:radial-gradient(circle at 15% 5%,#fff9e9 0,transparent 28%),linear-gradient(145deg,#eef3ee,#f4f0e7)}
-    .block-container {max-width:820px;padding-top:1.25rem;padding-bottom:6.5rem}
-    .header-card {background:#fffefb;border:1px solid #dfe4df;border-radius:24px 24px 0 0;padding:18px 22px;box-shadow:0 16px 50px rgba(20,61,48,.08)}
+    .block-container {max-width:820px;min-height:calc(100vh - 2rem);padding:1.25rem 2rem 7rem;background:#fffefb;box-shadow:0 0 55px rgba(20,61,48,.10)}
+    .header-card {position:sticky;top:0;z-index:10;background:rgba(255,254,251,.96);backdrop-filter:blur(14px);border-bottom:1px solid #dfe4df;padding:15px 4px 13px}
     .header-title {font-weight:750;color:#19372f;font-size:1.05rem}
     .header-subtitle {color:#708078;font-size:.78rem;margin-top:3px}
     .status-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:#49a671;margin-right:6px}
-    .safety {background:#fff8e8;border:1px solid #eadcaf;color:#6b5b2f;padding:10px 14px;border-radius:0 0 15px 15px;font-size:.82rem;margin-bottom:1rem}
-    [data-testid="stChatMessage"] {background:#fffefb;border:1px solid #e4e9e4;border-radius:18px;padding:8px 14px;margin:8px 0;box-shadow:0 5px 18px rgba(20,61,48,.04)}
+    .safety {color:#8a7650;padding:8px 4px 13px;font-size:.76rem;margin-bottom:1.2rem;border-bottom:1px solid #eee9dc}
+    [data-testid="stChatMessage"] {border:0;border-radius:18px;padding:10px 15px;margin:9px 0;box-shadow:none}
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {background:#174c3b;color:white;margin-left:14%}
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {background:#e9f1ec;margin-right:10%}
     [data-testid="stChatMessage"] p {line-height:1.5}
-    [data-testid="stForm"] {background:#fffefb;border:1px solid #dfe4df;border-radius:20px;padding:18px}
+    [data-testid="stForm"] {background:transparent;border:0;padding:8px 0}
     .section-label {color:#708078;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:5px}
     .privacy {text-align:center;color:#8c9992;font-size:.72rem;margin-top:12px}
-    .model-badge {color:#708078;font-size:.73rem;text-align:right}
     [data-testid="stChatInput"] {background:#fffefb;border:1px solid #bfcfc6;border-radius:20px;box-shadow:0 12px 32px rgba(20,61,48,.13)}
     [data-testid="stBottom"] {background:linear-gradient(transparent,#f4f0e7 30%)}
     .composer-hint {text-align:center;color:#708078;font-size:.75rem;margin:.6rem 0 .2rem}
+    iframe[title="streamlit_mic_recorder.speech_to_text"] {height:48px!important}
+    @media(max-width:600px){.block-container{padding:0 1rem 7rem}.header-card{padding-top:14px}}
     </style>
     """,
     unsafe_allow_html=True,
@@ -140,6 +142,17 @@ def capture_answer(session: Session, question: dict[str, Any], raw: Any) -> None
         )
 
 
+def continue_conversation(session: Session, message: str) -> None:
+    st.session_state.ui_messages.append({"role": "user", "content": message})
+    try:
+        reply = open_conversation_reply(session.messages, message)
+    except RuntimeError:
+        reply = "I’m sorry, the conversation service is temporarily unavailable. Please try again."
+    session.messages.extend([{"role": "user", "content": message}, {"role": "assistant", "content": reply}])
+    st.session_state.ui_messages.append({"role": "assistant", "content": reply})
+    st.rerun()
+
+
 def structured_question_input(question: dict[str, Any]) -> tuple[Any, bool, bool]:
     kind = question["type"]
     qid = question["id"]
@@ -180,10 +193,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-progress = session.progress(CONFIG)
-st.progress(progress["answered"] / max(progress["total"], 1), text=f'{progress["answered"]} of {progress["total"]} fields completed')
-st.markdown(f'<div class="model-badge">AI: {model_name() or "fallback mode"}</div>', unsafe_allow_html=True)
-
 for item in st.session_state.ui_messages:
     with st.chat_message(item["role"], avatar="🌿" if item["role"] == "assistant" else "👤"):
         if item.get("section"):
@@ -204,6 +213,21 @@ if session.phase == "questionnaire" and question:
                     st.rerun()
         else:
             st.markdown('<div class="composer-hint">Reply using the message box below.</div>', unsafe_allow_html=True)
+        voice_reply = speech_to_text(
+            language="en",
+            start_prompt="🎙️ Speak your answer",
+            stop_prompt="⏹ Stop recording",
+            just_once=True,
+            use_container_width=True,
+            key=f'voice_{question["id"]}',
+        )
+        if voice_reply:
+            try:
+                capture_answer(session, question, voice_reply)
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                st.rerun()
         if reply_text := st.chat_input("Type your reply and press Enter…", key=f'chat_{question["id"]}'):
             try:
                 capture_answer(session, question, reply_text)
@@ -224,21 +248,18 @@ if session.phase == "questionnaire" and question:
 else:
     st.subheader("Interaction summary")
     st.code(make_summary(session), language=None)
-    if message := st.chat_input("Add another note or continue the conversation"):
-        st.session_state.ui_messages.append({"role": "user", "content": message})
-        with st.chat_message("user", avatar="👤"):
-            st.write(message)
-        with st.chat_message("assistant", avatar="🌿"):
-            with st.spinner("Thinking..."):
-                try:
-                    reply = open_conversation_reply(session.messages, message)
-                except RuntimeError as exc:
-                    st.error(str(exc))
-                    reply = "I’m sorry, the conversation service is temporarily unavailable. Please try again."
-                st.write(reply)
-        session.messages.extend([{"role": "user", "content": message}, {"role": "assistant", "content": reply}])
-        st.session_state.ui_messages.append({"role": "assistant", "content": reply})
-        st.rerun()
+    voice_message = speech_to_text(
+        language="en",
+        start_prompt="🎙️ Speak to StreetCare Companion",
+        stop_prompt="⏹ Stop recording",
+        just_once=True,
+        use_container_width=True,
+        key="voice_open_conversation",
+    )
+    if voice_message:
+        continue_conversation(session, voice_message)
+    if message := st.chat_input("Message StreetCare Companion…"):
+        continue_conversation(session, message)
 
 if st.button("Start a new test session"):
     st.session_state.session = new_session()

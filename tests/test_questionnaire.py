@@ -51,6 +51,24 @@ class QuestionnaireTests(unittest.TestCase):
             {"volunteer_first_name": "Alex"},
         )
 
+    def test_name_rejects_structurally_invalid_values(self):
+        question = next(q for q in self.config["questions"] if q["id"] == "volunteer_first_name")
+        for value in ("12345", "---", "Alex123"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_answer(question, value)
+
+    def test_name_accepts_international_and_punctuated_names(self):
+        question = next(q for q in self.config["questions"] if q["id"] == "volunteer_first_name")
+        for value in ("José", "O'Connor", "Anne-Marie", "李雷"):
+            with self.subTest(value=value):
+                self.assertEqual(normalize_answer(question, value), value)
+
+    def test_email_rejects_structurally_invalid_values(self):
+        question = next(q for q in self.config["questions"] if q["id"] == "volunteer_email")
+        for value in ("not-an-email", "test@example", "a..b@example.org"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_answer(question, value)
+
 
 if __name__ == "__main__":
     unittest.main()

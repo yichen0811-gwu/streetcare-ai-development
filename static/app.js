@@ -1,6 +1,11 @@
 const conversation = document.querySelector('#conversation');
 const form = document.querySelector('#answerForm');
 const voiceButton = document.querySelector('#voiceButton');
+const accessGate = document.querySelector('#accessGate');
+const accessForm = document.querySelector('#accessForm');
+const accessPassword = document.querySelector('#accessPassword');
+const accessError = document.querySelector('#accessError');
+const appShell = document.querySelector('#appShell');
 
 let sessionId = null;
 let voiceEnabled = false;
@@ -128,11 +133,52 @@ function updateProgress(data) {
   // Progress remains in API responses but is intentionally not shown in the chat UI.
 }
 
+function unlockAccess() {
+  document.body.classList.remove('access-locked');
+  accessGate.hidden = true;
+  appShell.removeAttribute('aria-hidden');
+}
+
+async function initializeAccess() {
+  try {
+    const status = await api('/api/v1/demo/status');
+    if (status.authenticated) {
+      unlockAccess();
+      await showWelcome();
+      return;
+    }
+    accessPassword.focus();
+  } catch (_) {
+    accessError.textContent = 'The demo is unavailable right now. Please try again shortly.';
+  }
+}
+
+accessForm.onsubmit = async event => {
+  event.preventDefault();
+  accessError.textContent = '';
+  const submitButton = accessForm.querySelector('button');
+  submitButton.disabled = true;
+  try {
+    await api('/api/v1/demo/login', {
+      method: 'POST',
+      body: JSON.stringify({password: accessPassword.value}),
+    });
+    accessPassword.value = '';
+    unlockAccess();
+    await showWelcome();
+  } catch (error) {
+    accessError.textContent = error.message;
+    accessPassword.select();
+  } finally {
+    submitButton.disabled = false;
+  }
+};
+
 async function showWelcome() {
   conversation.innerHTML = '';
   await agentSays("Hi, I’m the StreetCare Companion. I’ll help you capture a recent outreach interaction — just like a short conversation.");
   await agentSays('It usually takes a few minutes. Share only what feels appropriate, and you can skip optional questions.');
-  form.innerHTML = '<span class="start-note">Your responses are saved only in this local prototype.</span><button class="start" type="submit">Start conversation&nbsp; →</button>';
+  form.innerHTML = '<span class="start-note">Use test information only. This prototype is not approved for real outreach records.</span><button class="start" type="submit">Start conversation&nbsp; →</button>';
   form.onsubmit = async event => {
     event.preventDefault();
     form.innerHTML = '';
@@ -160,9 +206,9 @@ function inputFor(question) {
   return `<div class="field"><input id="answer" type="${type}" ${question.required ? 'required' : ''} ${defaultDate} placeholder="Type or speak your reply…"></div>`;
 }
 
-async function renderQuestion(question) {
+async function renderQuestion(question, announce = true) {
   stopDictation();
-  await agentSays(question.prompt);
+  if (announce) await agentSays(question.prompt);
   const optionalButton = question.required
     ? ''
     : '<button type="button" class="skip skip-option" aria-label="Skip this optional question">Skip this question</button>';
@@ -229,15 +275,18 @@ async function renderQuestion(question) {
     const displayAnswer = otherText ? `${answerText} — ${otherText}` : answerText;
     bubble(displayAnswer, 'user');
     form.innerHTML = '';
+    const validationTyping = showTyping();
     try {
       const data = await api(`/api/v1/sessions/${sessionId}/answers`, {
         method: 'POST',
         body: JSON.stringify({question_id: question.id, answer, other_text: otherText}),
       });
+      validationTyping.remove();
       renderState(data);
     } catch (error) {
-      await agentSays(`I couldn't save that yet. ${error.message}`);
-      renderQuestion(question);
+      validationTyping.remove();
+      await agentSays(error.message);
+      renderQuestion(question, false);
     }
   }
 }
@@ -412,4 +461,4 @@ function renderState(data) {
   data.question ? renderQuestion(data.question) : renderConversation(data);
 }
 
-showWelcome();
+initializeAccess();
